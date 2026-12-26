@@ -1,0 +1,6 @@
+{
+  "name": "Skyline Rush — Rooftop Rally",
+  "description": "An original 3D sky-city endless runner above the clouds. Sprint across Sky Gardens, Neon District, Solar Canyon, and Frozen Heights as futuristic couriers, chain combos, deliver power cores, and unlock gear.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

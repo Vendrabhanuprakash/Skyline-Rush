@@ -1,0 +1,20 @@
+{
+  "platforms": {
+    "playgama": {
+      "gameId": "skyline-rush-rooftop-rally"
+    }
+  },
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": {
+      "autoShow": false,
+      "preloadOnStart": "game_over"
+    },
+    "rewarded": {
+      "preloadOnStart": "double_crystals"
+    }
+  },
+  "storage": {
+    "defaultType": "platform_internal"
+  }
+}
