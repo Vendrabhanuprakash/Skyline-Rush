@@ -28,3 +28,8 @@ All characters, 3D geometry, procedural textures, animations, sound effects, bac
 | 3D Obstacles, Drones, Turbines, Trees, Collectibles | `src/game/models.ts` | Procedural Three.js composite meshes | Project Original |
 | Rooftop, Facade, Hologram, Rail, Shadow Textures | `src/game/textures.ts` | Procedural HTML5 Canvas textures | Project Original |
 | Music & Surface-Varied SFX | `src/game/audio.ts` | Procedural Web Audio API synthesizer | Project Original |
+
+## Nova street-runner visual (2026-12-31)
+- Source: [Innerscene — Runner character in hoodie, idle A-pose](https://www.innerscene.com/tools/library/3d-parts/runner-character-in-hoodie-idle-a-pose-40f1fd41), explicitly released as **CC0** by the uploader, identified as its original model.
+- Local redistribution: `public/models/nova-runner.glb`. Modified in Blender: reduced mesh from 144,496 to 25,384 triangles, removed 16 redundant solid-color textures, adjusted head proportions and converted colors to glTF material factors. Runtime binds 11 weighted bones in `src/game/novaCharacter.ts`.
+- The free model's coral hoodie is the new default Nova outfit; purchased finish IDs still recolor the hoodie and accent. Atlas, Iris and Zephyr retain their existing individual assets. No assets from Subway Surfers or other games were copied.

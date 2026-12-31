@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CHARACTERS, RIG_SKINS } from './data';
+import { attachNova, poseNova, type NovaVisual } from './novaCharacter';
 import type { AnimState, CharacterId, PowerUpId, RigSkinId } from './types';
 
 export interface CharacterRig {
   root: THREE.Group;
+  novaVisual?: NovaVisual;
   bodyPivot: THREE.Group;
   hips: THREE.Group;
   torso: THREE.Group;
@@ -618,7 +620,7 @@ export function buildCharacterRig(charId: CharacterId, rigSkinId: RigSkinId = 's
   magnetRing.visible = false;
   root.add(magnetRing);
 
-  return {
+  const result: CharacterRig = {
     root,
     bodyPivot,
     hips,
@@ -647,6 +649,25 @@ export function buildCharacterRig(charId: CharacterId, rigSkinId: RigSkinId = 's
     phase: 0,
     stateTime: 0,
   };
+  if (charId === 'nova') result.novaVisual = attachNova(result, rigSkinId);
+  return result;
+}
+
+export function disposeCharacterRig(rig: CharacterRig) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const skeletons = new Set<THREE.Skeleton>();
+  rig.root.traverse(o => {
+    if (o instanceof THREE.Mesh) {
+      geometries.add(o.geometry);
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);
+      if (o instanceof THREE.SkinnedMesh) skeletons.add(o.skeleton);
+    }
+  });
+  geometries.forEach(g => g.dispose());
+  materials.forEach(m => m.dispose());
+  skeletons.forEach(s => s.dispose());
+  rig.root.removeFromParent();
 }
 
 export function updateCharacterAnimation(
@@ -860,6 +881,9 @@ export function updateCharacterAnimation(
   rig.rightForearm.rotation.x = damp(rig.rightForearm.rotation.x, rForeX, 16);
   for (const limb of rig.limbSurfaces) updateBentLimb(limb);
 
+  if (rig.novaVisual) poseNova(rig.novaVisual, rig);
+
+  rig.leftWing.visible = rig.rightWing.visible = wingTarget > 0.2 || rig.leftWing.scale.x > 0.23;
   rig.leftWing.scale.x = damp(rig.leftWing.scale.x, wingTarget, 9);
   rig.leftWing.scale.y = damp(rig.leftWing.scale.y, wingTarget, 9);
   rig.rightWing.scale.x = damp(rig.rightWing.scale.x, wingTarget, 9);

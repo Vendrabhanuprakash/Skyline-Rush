@@ -13,6 +13,7 @@ import {
 } from './components/Modals';
 import { audio } from './game/audio';
 import { CHARACTERS, createDefaultSaveState, POWER_UPS, RIG_SKINS, TRAILS } from './game/data';
+import { preloadNova } from './game/novaCharacter';
 import { SkylineEngine } from './game/engine';
 import { playgama } from './game/playgama';
 import { applyRunToSave, loadSaveState, scheduleSaveState } from './game/storage';
@@ -130,6 +131,8 @@ export default function App() {
       setLoadStatus('Building sky-city world...');
       playgama.setLoadingProgress(78);
 
+      await preloadNova();
+      if (cancelled) return;
       if (canvasMountRef.current) {
         engineInstance = new SkylineEngine(canvasMountRef.current, loaded, {
           onHudUpdate: (snapshot) => setHud(snapshot),

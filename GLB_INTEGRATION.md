@@ -19,3 +19,6 @@ After authorization, add the model as `public/models/character.glb`. For static 
 To support gameplay, create a humanoid rig with skin weights and verified idle, running, jumping, sliding and landing clips. Connect the mixer to the existing frame loop and preserve the gameplay collision controller independently of the visible model. Check orientation, silhouette and action timing on mobile.
 
 This module is not wired into the live game yet. Build and gameplay tests must be executed after the actual asset and rig are available.
+
+### Nova visual replacement
+Nova now uses the optimized CC0 runner mesh at `public/models/nova-runner.glb`. It is loaded once before the engine starts, skinned at runtime and posed by the existing 12-state animation controller. A failed asset request falls back to the original model. No collision dimensions, run logic, or save schema were changed. The other three couriers retain their own assets, pending similarly distinct replacements. This is not a motion-capture rig or fully sculpted custom roster; physically realistic foot contact and facial animation remain future polish.

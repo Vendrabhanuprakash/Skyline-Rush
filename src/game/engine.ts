@@ -14,6 +14,7 @@ import {
 import {
   buildBlockade,
   buildCharacterRig,
+  disposeCharacterRig,
   buildCrystalMesh,
   buildDeliveryDrone,
   buildDistrictLandmark,
@@ -461,7 +462,7 @@ export class SkylineEngine {
     if (charChanged) {
       this.characterId = save.selectedCharacter;
       this.rigSkinId = save.selectedRigSkin;
-      this.scene.remove(this.characterRig.root);
+      disposeCharacterRig(this.characterRig);
       this.characterRig = buildCharacterRig(this.characterId, this.rigSkinId);
       this.characterRig.root.position.set(this.playerX, this.playerY, this.playerZ);
       this.scene.add(this.characterRig.root);
@@ -494,7 +495,7 @@ export class SkylineEngine {
   previewShowcaseCharacter(id: CharacterId) {
     if (this.characterId === id) return;
     this.characterId = id;
-    this.scene.remove(this.characterRig.root);
+    disposeCharacterRig(this.characterRig);
     this.characterRig = buildCharacterRig(id, this.rigSkinId);
     this.characterRig.root.position.set(0, 0, 0);
     this.characterRig.root.rotation.set(0, Math.PI + this.showcaseAngle, 0);
@@ -1630,6 +1631,7 @@ export class SkylineEngine {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.clearChunks();
+    disposeCharacterRig(this.characterRig);
     this.textures.dispose();
     this.ringGeo.dispose();
     this.ambientGeo.dispose();
