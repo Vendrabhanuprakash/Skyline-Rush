@@ -67,6 +67,7 @@ interface SoftParticle {
   life: number;
   maxLife: number;
   baseScale: number;
+  opacity:number;
 }
 
 interface ShockRing {
@@ -428,7 +429,7 @@ export class SkylineEngine {
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
     const aspect = w / h;
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 0.85 ? 70 : 54;
+    this.camera.fov = aspect < 0.85 ? 66 : 52;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   };
@@ -474,6 +475,7 @@ export class SkylineEngine {
   }
 
   setMode(mode: 'menu' | 'showcase') {
+    const returningFromRun = this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover';
     this.clearResultStage();
     this.mode = mode;
     this.pedestal.visible = mode === 'showcase';
@@ -490,6 +492,10 @@ export class SkylineEngine {
       this.powerUpSet.clear();
       this.characterRig.root.position.set(0, 0, 0);
       this.characterRig.root.rotation.set(0, Math.PI, 0);
+      // A long run unloads the launch chunks; rebuild the starting rooftop
+      // instead of moving the avatar into an empty world.
+      if (returningFromRun) this.resetWorld(this.saveSnapshot.settings.startingBiome, false);
+      this.resetViewOrigins();
     }
   }
 
@@ -708,6 +714,22 @@ export class SkylineEngine {
     this.chunks = [];
   }
 
+  private resetViewOrigins() {
+    this.skyMesh.position.set(0,0,0);
+    this.cloudGroup.position.set(0,0,0);
+    this.ambientPoints.position.set(0,0,0);
+    this.sunLight.position.set(16,28,18);
+    this.sunLight.target.position.set(0,0,-14);
+    this.rimLight.position.set(-14,10,-22);
+    for (const p of this.particlePool) p.visible=false;
+    for (const r of this.ringPool) r.visible=false;
+    this.particles.length=0; this.rings.length=0;
+    this.playerShadow.position.set(0,.035,0);
+    this.playerShadow.visible=true;
+    this.camera.fov=this.camera.aspect<.85?66:52;
+    this.camera.updateProjectionMatrix();
+  }
+
   private resetWorld(startBiome: BiomeId, isTutorial: boolean) {
     this.clearChunks();
     resetEntityIds();
@@ -718,6 +740,7 @@ export class SkylineEngine {
     this.startBiome = startBiome;
     this.activeBiome = startBiome;
     this.applyBiomeAtmosphere(startBiome);
+    this.resetViewOrigins();
     for (let i = 0; i < 6; i++) this.spawnNextChunk(isTutorial);
   }
 
@@ -981,19 +1004,20 @@ export class SkylineEngine {
       if (sp.visible) continue;
       sp.visible = true;
       sp.position.set(x, y, z);
-      const baseScale = 0.28 + Math.random() * 0.26;
+      const trail = count === 1;
+      const baseScale = trail ? .075 + Math.random() * .06 : .15 + Math.random() * .16;
       sp.scale.setScalar(baseScale);
       const mat = sp.material as THREE.SpriteMaterial;
       mat.color.setHex(colorHex);
-      mat.opacity = 0.92;
+      mat.opacity = trail ? .52 : .82;
       const angle = Math.random() * Math.PI * 2;
-      const spd = 2.0 + Math.random() * 3.8;
+      const spd = trail ? .35 + Math.random()*.55 : 1.8 + Math.random()*2.6;
       this.particles.push({
         sprite: sp,
-        vel: new THREE.Vector3(Math.cos(angle) * spd, 1.8 + Math.random() * 3.6, Math.sin(angle) * spd - 2),
+        vel: new THREE.Vector3(Math.cos(angle) * spd, trail ? .25 + Math.random()*.45 : 1.5 + Math.random()*2.5, Math.sin(angle) * spd - 2),
         life: 0,
-        maxLife: 0.36 + Math.random() * 0.2,
-        baseScale,
+        maxLife: trail ? .22 + Math.random()*.10 : .32 + Math.random()*.13,
+        baseScale, opacity: trail ? .52 : .82,
       });
       spawned++;
       if (spawned >= count) break;
@@ -1027,7 +1051,7 @@ export class SkylineEngine {
       p.vel.y -= 9.5 * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
       p.sprite.scale.setScalar(p.baseScale * (1 - k * 0.55));
-      (p.sprite.material as THREE.SpriteMaterial).opacity = (1 - k) * 0.9;
+      (p.sprite.material as THREE.SpriteMaterial).opacity = (1 - k) * p.opacity;
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
@@ -1131,6 +1155,7 @@ export class SkylineEngine {
     this.characterRig.root.rotation.set(0,Math.PI-.3,0);
     // Start on the clear shot immediately. No camera travel through the crashed mesh.
     const portrait = this.camera.aspect < .85;
+    this.camera.fov=portrait?66:52; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.resultStage.x+(portrait?.9:1.45),portrait?1.55:1.75,
       this.resultStage.z+(portrait?4.8:4.25));
     this.camera.lookAt(this.resultStage.x+(portrait?0:.65),portrait?.45:1.02,this.resultStage.z);
@@ -1434,6 +1459,7 @@ export class SkylineEngine {
     (this.playerShadow.material as THREE.MeshBasicMaterial).opacity = .80 / (1 + shadowHeight * .72);
 
     this.skyMesh.position.z = this.playerZ;
+    this.rimLight.position.z = this.playerZ - 22;
     this.sunLight.position.set(this.playerX + 16, 28, this.playerZ + 18);
     this.sunLight.target.position.set(this.playerX, 0, this.playerZ - 14);
     this.cloudGroup.position.z = this.playerZ * 0.86;
@@ -1581,21 +1607,21 @@ export class SkylineEngine {
 
     // Heroic tighter chase camera (bigger courier silhouette + clear lane view)
     const aspect = this.camera.aspect;
-    const baseFov = aspect < 0.85 ? 70 : 54;
+    const baseFov = aspect < 0.85 ? 66 : 52;
     const speedNorm = THREE.MathUtils.clamp((this.speed - PHYSICS.baseSpeed) / 26, 0, 1);
-    const targetFov = baseFov + (this.reducedMotion ? 0 : speedNorm * 8 + (overdriveOn ? 5 : 0));
+    const targetFov = baseFov + (this.reducedMotion ? 0 : speedNorm * 6 + (overdriveOn ? 3 : 0));
     this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
     this.camera.updateProjectionMatrix();
 
-    const camBack = aspect < 0.85 ? 7.6 : 6.0;
-    const camUp = aspect < 0.85 ? 3.55 : 2.95;
+    const camBack = aspect < 0.85 ? 6.7 : 5.35;
+    const camUp = aspect < 0.85 ? 3.30 : 2.70;
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.6);
     const shakeAmt = this.reducedMotion ? 0 : this.shakeIntensity;
 
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.playerX * 0.68, 8.5, dt) + (Math.random() - 0.5) * shakeAmt;
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, Math.max(2.1, this.playerY * 0.52 + camUp), 7.5, dt) + (Math.random() - 0.5) * shakeAmt;
     this.camera.position.z = this.playerZ + camBack;
-    _tmpVec.set(this.playerX * 0.48, this.playerY * 0.42 + 1.25, this.playerZ - 16);
+    _tmpVec.set(this.playerX * 0.48, this.playerY * 0.42 + .40, this.playerZ - 16);
     this.camera.lookAt(_tmpVec);
 
     this.updateParticles(dt);

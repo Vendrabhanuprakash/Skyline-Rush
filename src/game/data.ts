@@ -172,10 +172,10 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     signaturePowerUp: 'aero_wings',
     stats: { speed: 4, jump: 4, glide: 3, shield: 3 },
     palette: {
-      primary: '#829982',
-      secondary: '#9bbad1',
+      primary: '#cc6137',
+      secondary: '#456b91',
       accent: '#e5dfc9',
-      visor: '#829982',
+      visor: '#cc6137',
       suit: '#1c2b45',
     },
   },

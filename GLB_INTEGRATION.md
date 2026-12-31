@@ -29,3 +29,7 @@ The prior release loads `public/models/nova-courier.glb`, the original 19-bone C
 
 ### Current realistic Nova replacement
 Nova now uses the textured Grab3D Hoodie Teen rigged GLB (CC0), optimized locally in Blender from 300,000 to 26,999 triangles. Three 1024px PBR textures and 24 bones are retained. Run and walk are source clips; neutral is derived from the walk cycle, and jump/land/glide/slide/damage/victory are procedural posing of the imported skeleton, not separate authored motion-capture clips. Gameplay locomotion, hitboxes and progression are unchanged. Existing cosmetic IDs recolor clothing selectively. The physical mobile GPU performance and live Playgama ads remain unverified by this test environment.
+
+
+### Expressive animation / camera refinement
+The original rigged model remains the same 26,999-triangle CC0 asset. Its appearance is now a warm rust hoodie and darker denim via selective clothing material tint; hair and facial texture are unchanged. Locomotion remains the source run clip. Additional original pose choreography blends between anticipation, takeoff, knee tuck, fall, landing, slide, glide, recoil and victory; idle has subtle weight transfer/head motion. The model has no separate facial expression or mouth/eye rig, so facial animation is not claimed. Camera framing and trail VFX are tuned for readability, and menu return restores the unloaded launch deck and atmosphere. No gameplay/SDK/save changes.
