@@ -188,10 +188,16 @@ export function poseNova(v:NovaVisual,rig:CharacterRig,state:AnimState,dt:number
       stance('Left',[.08,-.85,-.5],[0,-1,0],[.98,-.12,.05],[.98,-.08,.05]);
       stance('Right',[-.08,-.85,-.5],[0,-1,0],[-.98,-.12,.05],[-.98,-.08,.05]);
     }else{
-      aim(v,'Hips','Spine',0,1,state==='damage'?-.14:breathe);
+      const stagger=state==='damage'?.16*Math.sin(t*10)*Math.exp(-t*4):0;
+      aim(v,'Hips','Spine',stagger,1,state==='damage'?.14:breathe);
       stance('Left',[.12,-1,.03],[.02,-1,0],[.18,-1,breathe],[.05,-1,.12]);
       stance('Right',[-.12,-1,-.03],[-.02,-1,0],[-.18,-1,-breathe],[-.05,-1,.12]);
-      if(state==='victory'){
+      if(state==='damage'){
+        // A short recoil settles into a disappointed, relaxed head-down stance.
+        aim(v,'Head','head_end',0,.94,.28);
+        aim(v,'LeftForeArm','LeftHand',.06,-.95,.25);
+        aim(v,'RightForeArm','RightHand',-.06,-.95,.25);
+      }else if(state==='victory'){
         aim(v,'RightArm','RightForeArm',-.82,.30,.20);aim(v,'RightForeArm','RightHand',-.27+.13*Math.sin(t*5),.95,.16);
       }
     }

@@ -28,6 +28,7 @@ import {
 } from './models';
 import { generateChunk, resetEntityIds } from './procedural';
 import { SeededRng } from './rng';
+import { chooseResultStage, type ResultStage, type ResultBlocker } from './resultStage';
 import { createSkyDomeMaterial, TextureLibrary } from './textures';
 import type {
   AnimState,
@@ -141,6 +142,9 @@ export class SkylineEngine {
   private showcasePreviewTimer = 0;
   private showcasePreviewPower: PowerUpId | null = null;
   private endAnim: 'damage' | 'victory' = 'damage';
+  private resultStage?: ResultStage;
+  private resultHidden = new Set<THREE.Object3D>();
+  private readonly resultPowerUps = new Set<PowerUpId>();
   private saveSnapshot!: SaveState;
   private startBiome: BiomeId = 'sky_gardens';
   private activeBiome: BiomeId = 'sky_gardens';
@@ -470,6 +474,7 @@ export class SkylineEngine {
   }
 
   setMode(mode: 'menu' | 'showcase') {
+    this.clearResultStage();
     this.mode = mode;
     this.pedestal.visible = mode === 'showcase';
     if (mode === 'menu' || mode === 'showcase') {
@@ -514,6 +519,7 @@ export class SkylineEngine {
   }
 
   startRun(withTutorial = false) {
+    this.clearResultStage();
     audio.unlock();
     audio.startMusic();
     this.mode = 'playing';
@@ -573,6 +579,7 @@ export class SkylineEngine {
 
   reviveRun() {
     if (this.reviveUsed) return;
+    this.clearResultStage();
     this.reviveUsed = true;
     this.mode = 'playing';
     this.damageTimer = 0;
@@ -1079,6 +1086,56 @@ export class SkylineEngine {
     return { y: 0, isGap: false, onBranch: false, wallSide: 0, wallId: -1 };
   }
 
+  private clearResultStage() {
+    for (const mesh of this.resultHidden) mesh.visible = true;
+    this.resultHidden.clear();
+    this.resultStage = undefined;
+    this.pedestal.position.set(0,-.11,0);
+    this.pedestal.visible = false;
+  }
+
+  private prepareResultStage() {
+    this.clearResultStage();
+    // Actual visual bounds, including moving obstacles and their protruding parts,
+    // rather than a fixed offset from the collision's physics coordinates.
+    const blockers: ResultBlocker[] = [];
+    const objects: THREE.Object3D[] = [];
+    for (const c of this.chunks) {
+      for (const obs of c.obstacleMeshes) {
+        if (obs.hit || !obs.mesh.visible) continue;
+        obs.mesh.updateWorldMatrix(true,true);
+        const b = new THREE.Box3().setFromObject(obs.mesh);
+        blockers.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z});
+        objects.push(obs.mesh);
+      }
+    }
+    const stage = chooseResultStage(this.chunks.map(c=>c.data), blockers, this.playerX, this.playerZ);
+    if (stage) {
+      this.resultStage = stage;
+      for (const i of stage.obscurers) {
+        this.resultHidden.add(objects[i]); objects[i].visible = false;
+      }
+    } else {
+      // Emergency showcase platform for an unusual unloaded/gap-only layout.
+      // It is presentation-only and is removed before any subsequent play.
+      const z = this.playerZ + 2;
+      this.resultStage = {x:0,z,obscurers:[]};
+      this.pedestal.position.set(0,-.11,z);
+      this.pedestal.visible = true;
+      for (const mesh of objects) {
+        const p = mesh.getWorldPosition(new THREE.Vector3());
+        if (Math.abs(p.z-z)<8) {this.resultHidden.add(mesh);mesh.visible=false;}
+      }
+    }
+    this.characterRig.root.position.set(this.resultStage.x,0,this.resultStage.z);
+    this.characterRig.root.rotation.set(0,Math.PI-.3,0);
+    // Start on the clear shot immediately. No camera travel through the crashed mesh.
+    const portrait = this.camera.aspect < .85;
+    this.camera.position.set(this.resultStage.x+(portrait?.9:1.45),portrait?1.55:1.75,
+      this.resultStage.z+(portrait?4.8:4.25));
+    this.camera.lookAt(this.resultStage.x+(portrait?0:.65),portrait?.45:1.02,this.resultStage.z);
+  }
+
   private handleCrash() {
     if (this.invulnTimer > 0) return;
     if (this.powerUpSet.has('phase_shield')) {
@@ -1098,6 +1155,7 @@ export class SkylineEngine {
     this.mode = 'gameover';
     const isNewBest = Math.floor(this.score) > this.saveSnapshot.records.highScore;
     this.endAnim = isNewBest ? 'victory' : 'damage';
+    this.prepareResultStage();
     this.damageTimer = 1.2;
     this.shakeIntensity = 0.45;
     this.spawnRing(this.playerX, this.playerY + 0.5, this.playerZ, 0xf59e0b, 4.2);
@@ -1198,28 +1256,20 @@ export class SkylineEngine {
     }
 
     if (this.mode === 'gameover') {
-      // Move only the finished-run display model away from the collision mesh.
-      // Physics position, score, revive and obstacle placement stay untouched.
-      const displayBack = this.characterRig.novaVisual ? 1.35 : 0;
-      if (displayBack) {
-        this.characterRig.root.position.z = this.playerZ + displayBack;
-        this.playerShadow.position.z = this.playerZ + displayBack;
-      }
-      this.characterRig.root.rotation.y = THREE.MathUtils.damp(this.characterRig.root.rotation.y, Math.PI - 0.3, 5, dt);
-      updateCharacterAnimation(this.characterRig, this.endAnim, dt, 0, this.powerUpSet, this.elapsed);
-      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.8);
-      // Swing camera smoothly into 3/4 reaction view on the open side beside the summary card.
-      const portrait = this.camera.aspect < 0.85;
-      const targetCamX = portrait ? this.playerX + 0.9 : this.playerX + 1.45;
-      const targetCamY = this.playerY + (portrait ? 1.55 : 1.75);
-      const targetCamZ = this.playerZ + displayBack + (portrait ? 4.8 : 4.25);
-      const lookOffsetX = portrait ? 0 : 0.65;
-      const lookOffsetY = portrait ? 0.45 : 1.02;
-      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetCamX, 4, dt);
-      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, targetCamY, 4, dt);
-      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, targetCamZ, 4, dt);
-      _tmpVec.set(this.playerX + lookOffsetX, this.playerY + lookOffsetY, this.playerZ + displayBack);
-      this.camera.lookAt(_tmpVec);
+      // Presentation coordinates are isolated from physics and revive state.
+      const stage = this.resultStage;
+      if (!stage) return;
+      this.characterRig.root.position.set(stage.x,0,stage.z);
+      this.characterRig.root.rotation.set(0,Math.PI-.3,0);
+      updateCharacterAnimation(this.characterRig,this.endAnim,dt,0,this.resultPowerUps,this.elapsed);
+      this.playerShadow.position.set(stage.x,.035,stage.z);
+      this.playerShadow.scale.setScalar(1);
+      this.playerShadow.visible = true;
+      (this.playerShadow.material as THREE.MeshBasicMaterial).opacity = .72;
+      this.shakeIntensity = 0;
+      const portrait = this.camera.aspect < .85;
+      this.camera.position.set(stage.x+(portrait?.9:1.45),portrait?1.55:1.75,stage.z+(portrait?4.8:4.25));
+      this.camera.lookAt(stage.x+(portrait?0:.65),portrait?.45:1.02,stage.z);
       this.updateParticles(dt);
       return;
     }
