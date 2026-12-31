@@ -383,16 +383,18 @@ export function createSkyDomeMaterial(topColor: number, horizonColor: number): T
       uniform vec3 uSunDir;
       varying vec3 vWorldPos;
       void main() {
-        vec3 dir = normalize(vWorldPos);
+        vec3 dir = normalize(vWorldPos - cameraPosition);
         float h = dir.y;
-        float t = smoothstep(-0.08, 0.62, h);
+        float t = smoothstep(-0.12, 0.44, h);
         vec3 col = mix(uHorizonColor, uTopColor, t);
         float sunAmt = max(dot(dir, uSunDir), 0.0);
-        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 24.0) * 0.35;
-        col += vec3(1.0, 0.97, 0.9) * pow(sunAmt, 220.0) * 0.75;
-        float low = smoothstep(0.08, -0.38, h);
+        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 24.0) * 0.16;
+        col += vec3(1.0, 0.97, 0.9) * pow(sunAmt, 600.0) * 0.48;
+        float low = 1.0 - smoothstep(-0.38, 0.08, h);
         col = mix(col, uHorizonColor * 0.92, low * 0.48);
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });

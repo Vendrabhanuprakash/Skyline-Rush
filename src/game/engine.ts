@@ -237,7 +237,7 @@ export class SkylineEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 0.88;
     this.adaptiveDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(this.adaptiveDpr);
     this.renderer.setSize(w, h);
@@ -256,6 +256,7 @@ export class SkylineEngine {
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.48;
     pmrem.dispose();
 
     this.textures = new TextureLibrary(this.renderer.capabilities.getMaxAnisotropy());
@@ -270,25 +271,25 @@ export class SkylineEngine {
     this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(260, 22, 14), this.skyMat);
     this.scene.add(this.skyMesh);
 
-    this.hemiLight = new THREE.HemisphereLight(b.hemiSky, b.hemiGround, b.hemiIntensity);
+    this.hemiLight = new THREE.HemisphereLight(b.hemiSky, b.hemiGround, b.hemiIntensity * 0.60);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(b.sunColor, b.sunIntensity);
+    this.sunLight = new THREE.DirectionalLight(b.sunColor, b.sunIntensity * 0.96);
     this.sunLight.position.set(16, 28, 18);
     this.sunLight.castShadow = !this.isSoftwareGl && this.quality !== 'low';
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(this.quality === 'high' ? 2048 : 1024, this.quality === 'high' ? 2048 : 1024);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 90;
-    this.sunLight.shadow.camera.left = -20;
-    this.sunLight.shadow.camera.right = 20;
+    this.sunLight.shadow.camera.left = -13;
+    this.sunLight.shadow.camera.right = 13;
     this.sunLight.shadow.camera.top = 32;
     this.sunLight.shadow.camera.bottom = -14;
     this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.02;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    this.rimLight = new THREE.DirectionalLight(b.rimColor, 0.82);
+    this.rimLight = new THREE.DirectionalLight(b.rimColor, 0.42);
     this.rimLight.position.set(-14, 10, -22);
     this.scene.add(this.rimLight);
 
@@ -326,6 +327,7 @@ export class SkylineEngine {
     this.scene.add(this.playerShadow);
 
     this.characterRig = buildCharacterRig(this.characterId, this.rigSkinId);
+    this.characterRig.root.rotation.y = Math.PI;
     this.scene.add(this.characterRig.root);
 
     // Soft glowing sprite particle pool (ZERO blocky cubes!)
@@ -481,7 +483,7 @@ export class SkylineEngine {
       this.activePowerUps.clear();
       this.powerUpSet.clear();
       this.characterRig.root.position.set(0, 0, 0);
-      this.characterRig.root.rotation.set(0, mode === 'showcase' ? Math.PI : 0, 0);
+      this.characterRig.root.rotation.set(0, Math.PI, 0);
     }
   }
 
@@ -766,6 +768,19 @@ export class SkylineEngine {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, len), railMat);
         rail.position.set(sx * (DECK_WIDTH * 0.5 - 0.16), 0.17, midZ);
         group.add(rail);
+        // Recessed edge trim and mounted posts, entirely outside playable lanes.
+        const postCount = Math.floor(len / 3.7);
+        if (postCount > 0) {
+          const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(.18,.65,.18),underMat,postCount);
+          const transform = new THREE.Object3D();
+          for (let i = 0; i < postCount; i++) {
+            transform.position.set(sx*(DECK_WIDTH*.5-.17), .34, -z0-(i+.5)*len/postCount);
+            transform.updateMatrix();
+            posts.setMatrixAt(i, transform.matrix);
+          }
+          posts.castShadow = true;
+          group.add(posts);
+        }
       }
 
       if (data.biome === 'sky_gardens') {
@@ -780,14 +795,21 @@ export class SkylineEngine {
     }
 
     // Overhead scenic arches giving soaring depth & speed framing
-    if (data.index % 2 === 1) {
+    if (data.index % 3 === 1 || data.index % 5 === 2) {
       const archMat = new THREE.MeshStandardMaterial({
         color: data.biome === 'sky_gardens' ? 0xf2efe6 : data.biome === 'solar_canyon' ? 0xd97706 : data.biome === 'frozen_heights' ? 0x6a4e3b : 0x162944,
         roughness: 0.38,
         metalness: 0.45,
       });
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.28, 8, 28, Math.PI), archMat);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(6.2, .20, 10, 40, Math.PI), archMat);
       arch.position.set(0, 0, -18);
+      // A structural inset instead of a floating unadorned ring.
+      const inset = new THREE.Mesh(new THREE.TorusGeometry(5.96,.055,6,40,Math.PI), railMat);
+      arch.add(inset);
+      for (const x of [-6.15,6.15]) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(.75,.7,.85), underMat);
+        foot.position.set(x,-.3,-18); group.add(foot);
+      }
       group.add(arch);
     }
 
@@ -838,17 +860,34 @@ export class SkylineEngine {
         this.textures.solarTexture,
         this.textures.awningTexture,
       );
+      const variant = ((data.index * 17 + (side === 1 ? 5 : 0)) % 7 + 7) % 7;
+      // Shift silhouettes outward, never toward the running lanes.
+      landmark.group.scale.set(1, .86 + variant*.075, .92 + (variant%3)*.055);
+      landmark.group.rotation.y = (variant - 3)*.045;
       landmark.group.position.set(side * (data.biome === 'sky_gardens' ? 12.6 : 13.8), -0.5, -18 + side * 4);
       group.add(landmark.group);
       animators.push(...landmark.animators);
 
       // Edge lush vegetation / props right beside the deck
       const veg = buildStylizedTree(
-        data.biome === 'sky_gardens' ? 'garden' : data.biome === 'frozen_heights' ? 'pine' : 'desert',
+        data.biome === 'sky_gardens' ? (variant % 3 === 0 ? 'cypress' : 'garden') : data.biome === 'frozen_heights' ? 'pine' : 'desert',
       );
       veg.position.set(side * 6.5, 0, -7 - (side === 1 ? 16 : 0));
-      veg.scale.setScalar(0.75);
-      if (data.biome !== 'neon_district') group.add(veg);
+      veg.scale.setScalar(.67 + (variant%4)*.09);
+      veg.rotation.y = variant * 1.17;
+      if (data.biome !== 'neon_district') {
+        // Cantilevered planters have visible support; no scenery floats beside the deck.
+        const planter = new THREE.Mesh(new THREE.BoxGeometry(2.5,.36,2.8),underMat);
+        planter.position.set(side*6.35,-.18,veg.position.z);
+        planter.receiveShadow = true;
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(2.22,.10,2.54),
+          new THREE.MeshStandardMaterial({color: data.biome === 'frozen_heights' ? '#c3d9e5' : data.biome === 'solar_canyon' ? '#aa7750' : '#455e42',roughness:.92}));
+        soil.position.set(side*6.35,.018,veg.position.z);
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(2.1,.36,.42),underMat);
+        bracket.position.set(side*5.82,-.65,veg.position.z);
+        bracket.rotation.z = side*.52;
+        group.add(planter,soil,bracket,veg);
+      }
     }
 
     // Obstacles
@@ -905,10 +944,10 @@ export class SkylineEngine {
     this.skyMat.uniforms.uTopColor.value.setHex(b.skyTop);
     this.skyMat.uniforms.uHorizonColor.value.setHex(b.skyHorizon);
     this.sunLight.color.setHex(b.sunColor);
-    this.sunLight.intensity = b.sunIntensity;
+    this.sunLight.intensity = b.sunIntensity * 0.96;
     this.hemiLight.color.setHex(b.hemiSky);
     this.hemiLight.groundColor.setHex(b.hemiGround);
-    this.hemiLight.intensity = b.hemiIntensity;
+    this.hemiLight.intensity = b.hemiIntensity * 0.60;
     this.rimLight.color.setHex(b.rimColor);
   }
 
@@ -921,10 +960,10 @@ export class SkylineEngine {
     this.skyMat.uniforms.uTopColor.value.lerp(_tmpColor.setHex(b.skyTop), t);
     this.skyMat.uniforms.uHorizonColor.value.lerp(_tmpColor.setHex(b.skyHorizon), t);
     this.sunLight.color.lerp(_tmpColor.setHex(b.sunColor), t);
-    this.sunLight.intensity = THREE.MathUtils.lerp(this.sunLight.intensity, b.sunIntensity, t);
+    this.sunLight.intensity = THREE.MathUtils.lerp(this.sunLight.intensity, b.sunIntensity * 0.96, t);
     this.hemiLight.color.lerp(_tmpColor.setHex(b.hemiSky), t);
     this.hemiLight.groundColor.lerp(_tmpColor.setHex(b.hemiGround), t);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, b.hemiIntensity, t);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, b.hemiIntensity * 0.60, t);
     this.rimLight.color.lerp(_tmpColor.setHex(b.rimColor), t);
   }
 
@@ -1099,12 +1138,16 @@ export class SkylineEngine {
       }
       for (const cr of c.crystalMeshes) {
         if (!cr.collected) {
+          const z = c.data.worldZStart + cr.mesh.position.z;
+          cr.mesh.visible = (this.mode === 'menu' || this.mode === 'showcase') ? z < -4 : z <= this.playerZ + .2;
           cr.mesh.rotation.y += dt * (cr.isCore ? 2.2 : 2.8);
           cr.mesh.position.y = cr.baseY + Math.sin(this.elapsed * 3.5 + cr.id) * 0.14;
         }
       }
       for (const pk of c.pickupMeshes) {
         if (!pk.collected) {
+          const z = c.data.worldZStart + pk.mesh.position.z;
+          pk.mesh.visible = (this.mode === 'menu' || this.mode === 'showcase') ? z < -4 : z <= this.playerZ + .2;
           pk.mesh.rotation.y += dt * 2.5;
           pk.mesh.position.y = pk.y + Math.sin(this.elapsed * 3 + pk.id) * 0.15;
         }
@@ -1117,6 +1160,8 @@ export class SkylineEngine {
       updateCharacterAnimation(this.characterRig, 'idle', dt, 0, this.powerUpSet, this.elapsed);
       this.playerShadow.position.set(0, 0.03, 0);
       this.playerShadow.scale.setScalar(1);
+      this.playerShadow.visible = true;
+      (this.playerShadow.material as THREE.MeshBasicMaterial).opacity = .72;
       const driftX = this.reducedMotion ? 0 : Math.sin(this.elapsed * 0.35) * 0.65;
       this.camera.position.set(driftX, 1.82, 4.15);
       this.camera.lookAt(0, 1.08, -2);
@@ -1137,6 +1182,8 @@ export class SkylineEngine {
       updateCharacterAnimation(this.characterRig, anim, dt, 0.5, this.powerUpSet, this.elapsed);
       this.playerShadow.position.set(0, 0.03, 0);
       this.playerShadow.scale.setScalar(1);
+      this.playerShadow.visible = true;
+      (this.playerShadow.material as THREE.MeshBasicMaterial).opacity = .72;
       const portrait = this.camera.aspect < 0.85;
       if (portrait) {
         this.camera.position.set(0, 1.52, 4.4);
@@ -1324,7 +1371,9 @@ export class SkylineEngine {
 
     this.playerShadow.visible = !surf.isGap;
     this.playerShadow.position.set(this.playerX, surf.y + 0.04, this.playerZ);
-    this.playerShadow.scale.setScalar(Math.max(0.35, 1.0 - Math.max(0, this.playerY - surf.y) * 0.14));
+    const shadowHeight = Math.max(0, this.playerY - surf.y);
+    this.playerShadow.scale.set(0.83 + shadowHeight * .17, 1.05 + shadowHeight * .18, 1);
+    (this.playerShadow.material as THREE.MeshBasicMaterial).opacity = .80 / (1 + shadowHeight * .72);
 
     this.skyMesh.position.z = this.playerZ;
     this.sunLight.position.set(this.playerX + 16, 28, this.playerZ + 18);

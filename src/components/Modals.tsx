@@ -818,14 +818,14 @@ export function GameOverModal({
 
   return (
     <div className="fixed inset-0 z-30 flex items-end sm:items-center justify-center sm:justify-end p-4 sm:pr-12 pointer-events-none anim-fade">
-      <div className="pointer-events-auto w-full max-w-sm rounded-2xl bg-[#0b192e]/88 border border-white/18 p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5 sm:gap-4 anim-rise">
+      <div className="sky-result pointer-events-auto w-full max-w-sm rounded-2xl bg-[#0b192e]/88 border border-white/18 p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5 sm:gap-4 anim-rise">
         <div className="text-center">
           {summary.isNewBest && (
             <div className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-amber-300 mb-1">
               <Trophy className="w-4 h-4" /> New Personal Record!
             </div>
           )}
-          <div className="font-display text-5xl font-extrabold text-amber-400 tabular-nums leading-none">
+          <div className="sky-result-score font-display text-5xl font-extrabold text-amber-400 tabular-nums leading-none">
             {animScore.toLocaleString()}
           </div>
           <div className="mt-1.5 text-xs font-semibold text-slate-300">
@@ -870,7 +870,7 @@ export function GameOverModal({
           <button
             type="button"
             onClick={onRestart}
-            className="min-h-[52px] rounded-full bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0c1a30] font-display text-lg font-extrabold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(245,158,11,0.38)] cursor-pointer"
+            className="sky-primary min-h-[52px] rounded-full bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0c1a30] font-display text-lg font-extrabold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(245,158,11,0.38)] cursor-pointer"
           >
             <RotateCcw className="w-5 h-5" /> Run Again
           </button>

@@ -32,3 +32,15 @@ cd dist && zip -r ../skyline-rush-playgama.zip .
 ```
 
 The generated archive `skyline-rush-playgama.zip` is ready to upload directly to Playgama and partner portals.
+
+## Visual polish update
+
+The original runner, saved progression and Playgama adapter are unchanged. The
+visual pass introduces fitted garment profiles, rounded gear/obstacle shells,
+faceted crystals, animated secondary motion, distinct decorative landmark
+silhouettes and supported edge planters. Menu and HUD improvements retain the
+existing controls and routes.
+
+The checked-in historical ZIP predates this update. Rebuild from the current
+source before uploading it to Playgama. The additional visual regression test
+can be run with `node --import tsx tests/verify-visuals.ts`.

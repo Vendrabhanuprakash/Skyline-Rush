@@ -115,3 +115,46 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Cohesive rooftop courier visual identity. No gameplay overlays intercept input. */
+.sky-menu {
+  background: linear-gradient(180deg, rgba(7,24,42,.48), transparent 26%, transparent 64%, rgba(7,24,42,.73));
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.sky-wordmark { letter-spacing: -.045em; font-style: italic; text-shadow: 0 3px 0 #174a59, 0 5px 18px #031b31; }
+.sky-wallet, .sky-dock, .sky-score {
+  background: linear-gradient(150deg, rgba(11,35,53,.92), rgba(7,21,39,.84));
+  border: 1px solid rgba(181,237,230,.23);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 5px 14px #071c3437;
+}
+.sky-wallet { border-radius: 12px; padding: 8px 10px; }
+.sky-score { border-radius: 16px; padding: 9px 12px; }
+.sky-primary {
+  background: linear-gradient(180deg,#ffe06b 0%,#ffbd2e 52%,#f69b24 100%);
+  border: 1px solid #ffe998;
+  border-bottom: 4px solid #b75b16;
+  box-shadow: inset 0 1px 0 #fff4bd, 0 7px 0 #361b1266, 0 12px 24px #13293660;
+}
+.sky-primary:hover { filter: brightness(1.06); }
+.sky-primary:active { transform: translateY(2px); }
+.sky-hud { padding-top: max(.75rem,env(safe-area-inset-top)); padding-bottom: max(.75rem,env(safe-area-inset-bottom)); }
+.sky-pause { background: #112c42e8; box-shadow: 0 3px 0 #051426; }
+.sky-result {
+  border: 1px solid #7bbebf55;
+  border-top: 3px solid #73ddd0;
+  background: linear-gradient(155deg, #183e4e 0%,#12253b 48%,#081928 100%);
+  box-shadow: 0 20px 45px #06121d85, inset 0 1px 0 #ffffff17;
+}
+.sky-result-score { color: #ffd45b; text-shadow: 0 3px 0 #8f5816, 0 5px 18px #ffc63e40; }
+button:focus-visible { outline: 3px solid #98f4e0; outline-offset: 3px; }
+@media (max-width: 420px) {
+  .sky-menu-header { flex-wrap: wrap; }
+  .sky-wallet { padding: 6px 8px; }
+  .sky-dock { max-width: 100%; }
+  .sky-score { padding: 7px 9px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .sky-menu { padding-top: 8px; padding-bottom: 8px; }
+  .sky-result { max-height: calc(100dvh - 24px); overflow-y: auto; touch-action: pan-y; }
+}

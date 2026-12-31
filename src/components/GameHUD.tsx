@@ -26,10 +26,10 @@ export function GameHUD({ hud, equippedAbility, onPause, onAbility, onSkipTutori
   const dashOffset = circ * (1 - Math.max(0, Math.min(1, hud.abilityCooldown)));
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+    <div className="sky-hud fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-6">
       {/* Top Row: Open Typographic Game Counters (no bulky SaaS cards!) */}
       <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col items-start">
+        <div className="sky-score flex flex-col items-start">
           <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-none text-white tabular-nums drop-shadow-[0_3px_10px_rgba(0,0,0,0.65)]">
             {hud.score.toLocaleString()}
           </div>
@@ -95,7 +95,7 @@ export function GameHUD({ hud, equippedAbility, onPause, onAbility, onSkipTutori
             type="button"
             onClick={onPause}
             aria-label="Pause game"
-            className="w-11 h-11 rounded-full bg-[#0b192e]/65 hover:bg-[#0b192e]/90 border border-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="sky-pause w-11 h-11 rounded-full bg-[#0b192e]/65 hover:bg-[#0b192e]/90 border border-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
           >
             <Pause className="w-5 h-5" />
           </button>
