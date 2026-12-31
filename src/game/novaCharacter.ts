@@ -1,107 +1,157 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import type { CharacterRig } from './models';
-import type { RigSkinId } from './types';
+import type { AnimState, RigSkinId } from './types';
 import { RIG_SKINS } from './data';
 
-// Original Innerscene CC0 sculpt; mobile mesh prepared offline in Blender.
-// The existing gameplay rig supplies the pose, never the collision geometry.
-type Piece = {geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial};
-let pieces: Piece[] | undefined;
+// Grab3D Cozy Villager Kid, CC0. Use the artist's mesh, weights and animation
+// clips directly. No procedural skin reconstruction or geometry placeholders.
+let template: {scene: THREE.Object3D;clips: THREE.AnimationClip[]} | undefined;
 let loading: Promise<void> | undefined;
+const HEIGHT = 1.72;
+const MODEL_HEIGHT = 1.1782828569412231;
+const SCALE = HEIGHT / MODEL_HEIGHT;
+
 export const preloadNova = () => loading ??= new GLTFLoader().loadAsync(
-  new URL('models/nova-runner.glb', new URL(import.meta.env.BASE_URL, document.baseURI)).href
-).then(({scene}) => prepareNova(scene)).catch(e=>{ console.warn('Nova asset unavailable; using existing courier',e); loading=undefined; });
+  new URL('models/nova-courier.glb', new URL(import.meta.env.BASE_URL, document.baseURI)).href
+).then(({scene,animations}) => prepareNova(scene, animations)).catch(e=>{
+  console.warn('Nova asset unavailable; using existing courier',e);
+  loading=undefined;
+});
 
-export function prepareNova(scene: THREE.Object3D) {
-  scene.updateMatrixWorld(true);
-  const result: Piece[] = [];
-  scene.traverse(o => {
-    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
-    const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    result.push({geometry,material:o.material as THREE.MeshStandardMaterial});
+export function prepareNova(scene: THREE.Object3D, animations: readonly THREE.AnimationClip[]) {
+  const names = new Set(animations.map(c=>c.name.toLowerCase()));
+  let skinned = false;
+  scene.traverse(o=>{ if(o instanceof THREE.SkinnedMesh && o.skeleton.bones.length===19) skinned=true; });
+  if(!skinned || !['idle','run','jump','wave'].every(n=>names.has(n)))
+    throw new Error('Nova rig or animation clips incomplete');
+  // Keep local hip bob for running but remove all horizontal root travel.
+  // The gameplay controller owns world motion, including jump elevation.
+  const clips=animations.map(source=>{
+    const clip=source.clone();
+    for(const track of clip.tracks){
+      if(!/^hips\.position$/i.test(track.name)) continue;
+      const baseY=track.values[1];
+      for(let i=0;i<track.values.length;i+=3){
+        track.values[i]=0; track.values[i+2]=0;
+        if(clip.name.toLowerCase()==='jump') track.values[i+1]=baseY + THREE.MathUtils.clamp(track.values[i+1]-baseY,-.035,.035);
+      }
+    }
+    return clip;
   });
-  if (!result.length) throw new Error('Nova asset has no mesh');
-  pieces = result;
+  template={scene,clips};
 }
 
-const spec: [string,number,number,number,number][] = [
-  ['hips',-1,0,.88,0], ['spine',0,0,1.00,0], ['head',1,0,1.42,0],
-  ['armL',1,.185,1.36,0],['elbowL',3,.34,1.17,.013],['armR',1,-.185,1.36,0],['elbowR',5,-.34,1.17,.013],
-  ['legL',0,.108,.86,0],['kneeL',7,.13,.51,0],['legR',0,-.108,.86,0],['kneeR',9,-.13,.51,0],
-];
-const smooth = THREE.MathUtils.smoothstep;
-function weights(x:number,y:number,_z:number): [number,number][] {
-  const ax=Math.abs(x), left=x>=0;
-  if (y>1.40) return [[2,smooth(y,1.40,1.48)],[1,1-smooth(y,1.40,1.48)]];
-  // The A-pose has separate hands and sleeves; blend across the actual shoulder/elbow contours.
-  const arm=smooth(ax,.17,.31) * (ax>.35 ? 1 : smooth(y,.98,1.16));
-  if (arm>.001 && y<1.44 && y>.73) {
-    const bend=smooth(ax,.285,.385);
-    return [[left?3:5,arm*(1-bend)],[left?4:6,arm*bend],[1,1-arm]];
-  }
-  if(y<.94){
-    const leg=1-smooth(y,.77,.94), shin=1-smooth(y,.44,.58);
-    return [[left?7:9,leg*(1-shin)],[left?8:10,leg*shin],[0,1-leg]];
-  }
-  const spine=smooth(y,.88,1.12);
-  return [[1,spine],[0,1-spine]];
+export interface NovaVisual {
+  root: THREE.Group; bones: THREE.Bone[]; mixer: THREE.AnimationMixer;
+  actions: Map<string,THREE.AnimationAction>; current?: THREE.AnimationAction;
+  state?: AnimState; model: THREE.Object3D;
 }
-export interface NovaVisual { root: THREE.Group; bones: THREE.Bone[] }
-export function attachNova(rig: CharacterRig, skin: RigSkinId): NovaVisual | undefined {
-  if (!pieces) return;
-  const group=new THREE.Group();group.name='SculptedNova';
-  const bones=spec.map(([name])=>{const b=new THREE.Bone();b.name=name;return b;});
-  spec.forEach(([,parent,x,y,z],i)=>{
-    const p=parent<0?[0,0,0]:spec[parent].slice(2);
-    bones[i].position.set(x-Number(p[0]),y-Number(p[1]),z-Number(p[2]));
-    (parent<0?group:bones[parent]).add(bones[i]);
-  });
-  group.updateMatrixWorld(true);
-  const skeleton=new THREE.Skeleton(bones);
+
+export function attachNova(rig:CharacterRig, skin:RigSkinId):NovaVisual|undefined {
+  if(!template) return;
+  const root=new THREE.Group();
+  root.name='CozyNova'; root.rotation.y=Math.PI;
+  const model=cloneSkeleton(template.scene);
+  model.scale.setScalar(SCALE);
+  root.add(model);
   const finish=RIG_SKINS.find(x=>x.id===skin);
-  for(const piece of pieces){
-    const geo=piece.geometry.clone();
-    const pos=geo.attributes.position, ids=new Uint16Array(pos.count*4), ws=new Float32Array(pos.count*4);
-    for(let i=0;i<pos.count;i++){
-      const w=weights(pos.getX(i),pos.getY(i),pos.getZ(i));const total=w.reduce((a,b)=>a+b[1],0)||1;
-      w.forEach(([id,weight],j)=>{ids[4*i+j]=id;ws[4*i+j]=weight/total;});
-    }
-    geo.setAttribute('skinIndex',new THREE.BufferAttribute(ids,4));
-    geo.setAttribute('skinWeight',new THREE.BufferAttribute(ws,4));
-    const mat=piece.material.clone();
-    if(skin!=='standard'&&finish) {
-      if(mat.name.includes('Hoodie, coral'))mat.color.set(finish.primaryColor);
-      if(mat.name.includes('ribbing')||mat.name.includes('side bands'))mat.color.set(finish.accentColor);
-    }
-    const mesh=new THREE.SkinnedMesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
-    group.add(mesh);mesh.bind(skeleton);
-  }
-  // Keep all ability effects mounted on their existing transforms; only remove the mannequin surfaces.
+  let bones:THREE.Bone[]=[];
+  model.traverse(o=>{
+    if(!(o instanceof THREE.SkinnedMesh))return;
+    bones=o.skeleton.bones;
+    o.geometry=o.geometry.clone();
+    const recolor=(source:THREE.Material)=>{
+      const mat=source.clone() as THREE.MeshStandardMaterial;
+      if(skin==='standard' && mat.name==='top_primary')mat.color.set('#ffc338');
+      if(skin!=='standard' && finish){
+        if(mat.name==='top_primary')mat.color.set(finish.primaryColor);
+        if(['body_secondary','shoes_primary','hair_accent'].includes(mat.name))mat.color.set(finish.accentColor);
+      }
+      return mat;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(recolor):recolor(o.material);
+    o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+  });
+  const mixer=new THREE.AnimationMixer(model);
+  const actions=new Map<string,THREE.AnimationAction>();
+  for(const clip of template.clips) actions.set(clip.name.toLowerCase(),mixer.clipAction(clip));
+  // Retain existing gameplay effects; replace only character surfaces.
   const visibleFX=new Set<THREE.Object3D>();
-  for (const e of [rig.leftWing,rig.rightWing,rig.leftBootGlow,rig.rightBootGlow,rig.overdriveJets,rig.shieldDome,rig.magnetRing])
+  for(const e of [rig.leftWing,rig.rightWing,rig.leftBootGlow,rig.rightBootGlow,rig.overdriveJets,rig.shieldDome,rig.magnetRing])
     e.traverse(o=>visibleFX.add(o));
-  const obsolete: THREE.Mesh[] = [];
+  const obsolete:THREE.Mesh[]=[];
   rig.bodyPivot.traverse(o=>{if(o instanceof THREE.Mesh&&!visibleFX.has(o))obsolete.push(o);});
-  // Remove hidden geometry instead of retaining its draw resources. Some legacy
-  // materials are shared by retained effects, so dispose geometry only here.
   for(const mesh of obsolete){mesh.removeFromParent();mesh.geometry.dispose();}
   rig.limbSurfaces.length=0;
-  group.rotation.y=Math.PI;
-  rig.bodyPivot.add(group);
-  const visual={root:group,bones};
-  poseNova(visual,rig);
+  rig.root.add(root);
+  // Anchor wings and overdrive to the real backpack rather than the previous torso.
+  const chest=bones.find(b=>b.name==='chest');
+  if(chest){
+    chest.add(rig.pack);
+    rig.pack.position.set(0,.0,-.24);
+    rig.pack.rotation.set(0,Math.PI,0);
+    rig.pack.scale.setScalar(1/SCALE);
+  }
+  for(const [side,glow] of [['L',rig.leftBootGlow],['R',rig.rightBootGlow]] as const){
+    const ankle=bones.find(b=>b.name===`foot${side}` || b.name===`foot.${side}`);
+    if(ankle){ankle.add(glow);glow.position.set(0,.018,0);glow.scale.setScalar(1/SCALE);}
+  }
+  const visual:NovaVisual={root,bones,mixer,actions,model};
+  poseNova(visual,rig,'idle',0,0);
   return visual;
 }
-export function poseNova(visual:NovaVisual, rig:CharacterRig) {
-  const b=visual.bones;
-  b[0].position.y=.88+(rig.hips.position.y-.90);
-  b[0].rotation.y=rig.hips.rotation.y;
-  b[1].rotation.set(-rig.torso.rotation.x,rig.torso.rotation.y,0);
-  b[2].rotation.set(-rig.head.rotation.x,rig.head.rotation.y,0);
-  b[3].rotation.set(-rig.leftArm.rotation.x,0,-.54-rig.leftArm.rotation.z);
-  b[5].rotation.set(-rig.rightArm.rotation.x,0,.54-rig.rightArm.rotation.z);
-  b[4].rotation.x=-rig.leftForearm.rotation.x;b[6].rotation.x=-rig.rightForearm.rotation.x;
-  b[7].rotation.x=-rig.leftLeg.rotation.x;b[9].rotation.x=-rig.rightLeg.rotation.x;
-  b[8].rotation.x=-rig.leftShin.rotation.x;b[10].rotation.x=-rig.rightShin.rotation.x;
+
+const bone = (v:NovaVisual, name:string) => v.bones.find(b=>b.name.replace(/\./g,'')===name);
+export function poseNova(v:NovaVisual, rig:CharacterRig, state:AnimState, dt:number, speed:number) {
+  const stride=state==='run'||state==='sprint'||state.startsWith('wallrun');
+  const air=state==='jump'||state==='fall'||state==='land'||state==='slide'||state==='glide';
+  const name=stride?'run':air?'jump':state==='victory'?'wave':'idle';
+  const action=v.actions.get(name)!;
+  // No procedural stride: all main locomotion comes from the imported clip.
+  if(v.current!==action || v.state!==state){
+    const previous=v.current;
+    if(previous!==action){
+      // Stop previous after crossfade. Only one active action is needed for static poses.
+      action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1);
+      action.setLoop(air?THREE.LoopOnce:THREE.LoopRepeat,air?1:Infinity);
+      action.clampWhenFinished=air;action.play();
+      if(previous) previous.crossFadeTo(action,.10,false);
+      v.current=action;
+    }
+    v.state=state;
+  }
+  action.timeScale=stride?(state==='sprint'?1.9:1.20)+speed*.40:1;
+  // Use distinct phases of the source jump clip. Pause those phases for glide
+  // and slide, so the model doesn't repeatedly jump inside an airborne state.
+  if(air){
+    const d=action.getClip().duration;
+    const t=rig.stateTime;
+    action.time=state==='jump'?Math.min(.44,t*1.65):state==='fall'?.55:
+      state==='land'?Math.min(d-.001,.79+t*2.4):state==='slide'?.63:.47;
+    action.paused=true;
+  }else action.paused=false;
+  v.mixer.update(Math.max(0,dt));
+
+  // Special ability poses are additional visual offsets; collision state is unchanged.
+  v.root.position.set(0,0,0);
+  v.root.rotation.set(rig.bodyPivot.rotation.x,Math.PI,-rig.bodyPivot.rotation.z);
+  v.root.scale.setScalar(1);
+  if(state==='slide'){
+    // Flatten the chibi silhouette to the original slide clearance.
+    v.root.rotation.set(1.55,Math.PI,0);
+    v.root.scale.setScalar(.87);
+    v.root.position.y=.43;
+  }else if(state==='glide'){
+    const left=bone(v,'upperArmL'),right=bone(v,'upperArmR');
+    left?.rotateZ(-.26);right?.rotateZ(.26);
+    v.root.position.y=.11;
+  }else if(state==='damage'){
+    // Recoil during game over instead of a continuous, contorted dance.
+    const chest=bone(v,'chest');
+    chest?.rotateX(.15*Math.exp(-rig.stateTime*1.8));
+    v.root.rotation.x=.12;
+    v.root.position.y=.018;
+  }
 }

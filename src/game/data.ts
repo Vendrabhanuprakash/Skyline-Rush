@@ -172,9 +172,9 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     signaturePowerUp: 'aero_wings',
     stats: { speed: 4, jump: 4, glide: 3, shield: 3 },
     palette: {
-      primary: '#f4f6fa',
-      secondary: '#1d56b0',
-      accent: '#0fb9a8',
+      primary: '#ffc338',
+      secondary: '#397bc0',
+      accent: '#86d5ab',
       visor: '#f5a524',
       suit: '#1c2b45',
     },
@@ -300,7 +300,7 @@ export const TRAILS: CosmeticDef<TrailId>[] = [
 ];
 
 export const RIG_SKINS: CosmeticDef<RigSkinId>[] = [
-  { id: 'standard', name: 'Factory White', cost: 0, primaryColor: '#f4f6fa', accentColor: '#0fb9a8' },
+  { id: 'standard', name: 'Original Finish', cost: 0, primaryColor: '#f4f6fa', accentColor: '#0fb9a8' },
   { id: 'cobalt_carbon', name: 'Cobalt Carbon', cost: 280, primaryColor: '#1e3a8a', accentColor: '#38bdf8' },
   { id: 'solar_brass', name: 'Solar Brass', cost: 420, primaryColor: '#b45309', accentColor: '#fcd34d' },
   { id: 'alpine_ceramic', name: 'Alpine Ceramic', cost: 580, primaryColor: '#cbd5e1', accentColor: '#f97316' },

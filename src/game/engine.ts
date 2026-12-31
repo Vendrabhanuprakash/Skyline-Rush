@@ -1198,6 +1198,13 @@ export class SkylineEngine {
     }
 
     if (this.mode === 'gameover') {
+      // Move only the finished-run display model away from the collision mesh.
+      // Physics position, score, revive and obstacle placement stay untouched.
+      const displayBack = this.characterRig.novaVisual ? 1.35 : 0;
+      if (displayBack) {
+        this.characterRig.root.position.z = this.playerZ + displayBack;
+        this.playerShadow.position.z = this.playerZ + displayBack;
+      }
       this.characterRig.root.rotation.y = THREE.MathUtils.damp(this.characterRig.root.rotation.y, Math.PI - 0.3, 5, dt);
       updateCharacterAnimation(this.characterRig, this.endAnim, dt, 0, this.powerUpSet, this.elapsed);
       this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.8);
@@ -1205,13 +1212,13 @@ export class SkylineEngine {
       const portrait = this.camera.aspect < 0.85;
       const targetCamX = portrait ? this.playerX + 0.9 : this.playerX + 1.45;
       const targetCamY = this.playerY + (portrait ? 1.55 : 1.75);
-      const targetCamZ = this.playerZ + (portrait ? 4.8 : 4.25);
+      const targetCamZ = this.playerZ + displayBack + (portrait ? 4.8 : 4.25);
       const lookOffsetX = portrait ? 0 : 0.65;
       const lookOffsetY = portrait ? 0.45 : 1.02;
       this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetCamX, 4, dt);
       this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, targetCamY, 4, dt);
       this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, targetCamZ, 4, dt);
-      _tmpVec.set(this.playerX + lookOffsetX, this.playerY + lookOffsetY, this.playerZ);
+      _tmpVec.set(this.playerX + lookOffsetX, this.playerY + lookOffsetY, this.playerZ + displayBack);
       this.camera.lookAt(_tmpVec);
       this.updateParticles(dt);
       return;

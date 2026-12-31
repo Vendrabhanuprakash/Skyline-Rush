@@ -654,6 +654,7 @@ export function buildCharacterRig(charId: CharacterId, rigSkinId: RigSkinId = 's
 }
 
 export function disposeCharacterRig(rig: CharacterRig) {
+  if(rig.novaVisual){ rig.novaVisual.mixer.stopAllAction(); rig.novaVisual.mixer.uncacheRoot(rig.novaVisual.model); }
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const skeletons = new Set<THREE.Skeleton>();
@@ -881,7 +882,7 @@ export function updateCharacterAnimation(
   rig.rightForearm.rotation.x = damp(rig.rightForearm.rotation.x, rForeX, 16);
   for (const limb of rig.limbSurfaces) updateBentLimb(limb);
 
-  if (rig.novaVisual) poseNova(rig.novaVisual, rig);
+  if (rig.novaVisual) poseNova(rig.novaVisual, rig, state, dt, speedRatio);
 
   rig.leftWing.visible = rig.rightWing.visible = wingTarget > 0.2 || rig.leftWing.scale.x > 0.23;
   rig.leftWing.scale.x = damp(rig.leftWing.scale.x, wingTarget, 9);

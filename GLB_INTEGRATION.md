@@ -20,5 +20,8 @@ To support gameplay, create a humanoid rig with skin weights and verified idle, 
 
 This module is not wired into the live game yet. Build and gameplay tests must be executed after the actual asset and rig are available.
 
-### Nova visual replacement
-Nova now uses the optimized CC0 runner mesh at `public/models/nova-runner.glb`. It is loaded once before the engine starts, skinned at runtime and posed by the existing 12-state animation controller. A failed asset request falls back to the original model. No collision dimensions, run logic, or save schema were changed. The other three couriers retain their own assets, pending similarly distinct replacements. This is not a motion-capture rig or fully sculpted custom roster; physically realistic foot contact and facial animation remain future polish.
+### Archived Nova visual replacement
+The prior release used the optimized CC0 runner mesh at `public/models/nova-runner.glb`. It was loaded once before the engine started, skinned at runtime and posed by the existing 12-state animation controller. A failed asset request falls back to the original model. No collision dimensions, run logic, or save schema were changed. The other three couriers retain their own assets, pending similarly distinct replacements. This is not a motion-capture rig or fully sculpted custom roster; physically realistic foot contact and facial animation remain future polish.
+
+### Cute Nova replacement
+The current release loads `public/models/nova-courier.glb`, the original 19-bone CC0 Grab3D rig, not the preceding orange runner. Authored run, idle, wave and jump clips are played through AnimationMixer; slide, glide, land and damage use contextual visual poses. The original player physics, collision, ability timing, progression and save IDs remain unchanged. The teddy backpack is part of the model. Wing and overdrive effects follow the chest/backpack rig. The standard outfit is yellow; existing cosmetic finish IDs still work. `tests/verify-nova.ts` validates all 12 states and slide height for all four finishes.

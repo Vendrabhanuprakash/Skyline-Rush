@@ -29,7 +29,12 @@ All characters, 3D geometry, procedural textures, animations, sound effects, bac
 | Rooftop, Facade, Hologram, Rail, Shadow Textures | `src/game/textures.ts` | Procedural HTML5 Canvas textures | Project Original |
 | Music & Surface-Varied SFX | `src/game/audio.ts` | Procedural Web Audio API synthesizer | Project Original |
 
-## Nova street-runner visual (2026-12-31)
+## Previous Nova street-runner visual (archived, 2026-12-31)
 - Source: [Innerscene — Runner character in hoodie, idle A-pose](https://www.innerscene.com/tools/library/3d-parts/runner-character-in-hoodie-idle-a-pose-40f1fd41), explicitly released as **CC0** by the uploader, identified as its original model.
-- Local redistribution: `public/models/nova-runner.glb`. Modified in Blender: reduced mesh from 144,496 to 25,384 triangles, removed 16 redundant solid-color textures, adjusted head proportions and converted colors to glTF material factors. Runtime binds 11 weighted bones in `src/game/novaCharacter.ts`.
+- Former distribution: `public/models/nova-runner.glb` (removed from current release). Modified in Blender: reduced mesh from 144,496 to 25,384 triangles, removed 16 redundant solid-color textures, adjusted head proportions and converted colors to glTF material factors. Runtime binds 11 weighted bones in `src/game/novaCharacter.ts`.
 - The free model's coral hoodie is the new default Nova outfit; purchased finish IDs still recolor the hoodie and accent. Atlas, Iris and Zephyr retain their existing individual assets. No assets from Subway Surfers or other games were copied.
+
+## Nova's current cute courier asset
+- [Grab3D Cozy Villager Kid (rigged GLB)](https://grab3d.com/models/characters/cozy-villager-kid/), **CC0 1.0**. Source page explicitly permits commercial use and redistribution without required credit.
+- Asset: `public/models/nova-courier.glb` (original rigged download, 12,270 triangles, 19 bones, five animation clips: idle, walk, run, wave, jump). Our code recolors the default hoodie and cosmetic finishes, normalizes scale, removes unwanted root motion, crossfades authored clips and adds contextual slide/glide/recoil poses.
+- This replaces the prior Innerscene orange runner for Nova; its previous file is no longer distributed. Other couriers remain unchanged. No proprietary game character or asset was copied.
